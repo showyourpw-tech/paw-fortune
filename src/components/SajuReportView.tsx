@@ -5,19 +5,26 @@ import {
   Download,
   Eye,
   Link2,
+  Share2,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ELEMENT_META, UI_COPY } from '../data/sajuContent';
 import type { Language, SajuReport } from '../types/saju';
 import {
-  downloadFortuneCardPng,
-  renderFortuneCardToCanvas,
+  type GeneratedCardAsset,
+  generateFortuneCardAsset,
+  triggerAnchorDownload,
 } from '../utils/cardCanvas';
 import {
   encodeProfileToQuery,
   formatReportTextSummary,
 } from '../utils/sajuEngine';
+import {
+  canSupportWebShareFiles,
+  canUseNativeFileShare,
+  isInAppBrowser,
+} from '../utils/shareCard';
 
 interface SajuReportViewProps {
   report: SajuReport;
@@ -32,37 +39,113 @@ export function SajuReportView({
   photoDataUrl,
   onEdit,
 }: SajuReportViewProps) {
-  const [feedback, setFeedback] = useState<'link' | 'summary' | 'png' | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [feedback, setFeedback] = useState<'link' | 'summary' | 'png' | 'shared' | null>(null);
+  const [modalMode, setModalMode] = useState<'closed' | 'preview' | 'in-app-fallback'>('closed');
+  const [cardAsset, setCardAsset] = useState<GeneratedCardAsset | null>(null);
   const [savingPng, setSavingPng] = useState(false);
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [sharingPng, setSharingPng] = useState(false);
+  const [supportsFileShare, setSupportsFileShare] = useState(false);
 
   const domMeta = ELEMENT_META[report.dominantElement];
   const balMeta = ELEMENT_META[report.balancingElement];
 
   useEffect(() => {
-    if (!previewOpen || !previewCanvasRef.current) return;
-    renderFortuneCardToCanvas(previewCanvasRef.current, report, lang, photoDataUrl).catch(
-      () => {
-        // Canvas rendering fallback handled internally
-      }
-    );
-  }, [previewOpen, report, lang, photoDataUrl]);
+    setSupportsFileShare(canSupportWebShareFiles(typeof navigator !== 'undefined' ? navigator : undefined));
+  }, []);
 
-  const showTempFeedback = (type: 'link' | 'summary' | 'png') => {
+  // Reset cached generated PNG whenever report, language, or uploaded photo changes
+  useEffect(() => {
+    setCardAsset(null);
+  }, [report, lang, photoDataUrl]);
+
+  // Ensure card asset is generated when modal opens
+  useEffect(() => {
+    if (modalMode === 'closed' || cardAsset) return;
+    let active = true;
+    generateFortuneCardAsset(report, lang, photoDataUrl)
+      .then((asset) => {
+        if (active) setCardAsset(asset);
+      })
+      .catch(() => {
+        // Ignore transient canvas failure
+      });
+    return () => {
+      active = false;
+    };
+  }, [modalMode, cardAsset, report, lang, photoDataUrl]);
+
+  const showTempFeedback = (type: 'link' | 'summary' | 'png' | 'shared') => {
     setFeedback(type);
     window.setTimeout(() => {
       setFeedback((curr) => (curr === type ? null : curr));
     }, 2400);
   };
 
-  const handleDownloadPng = async () => {
+  const ensureCardAsset = async (): Promise<GeneratedCardAsset> => {
+    if (cardAsset) return cardAsset;
+    const generated = await generateFortuneCardAsset(report, lang, photoDataUrl);
+    setCardAsset(generated);
+    return generated;
+  };
+
+  const handleSavePng = async () => {
     setSavingPng(true);
     try {
-      await downloadFortuneCardPng(report, lang, photoDataUrl);
+      const asset = await ensureCardAsset();
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      if (isInAppBrowser(ua)) {
+        setModalMode('in-app-fallback');
+        return;
+      }
+      try {
+        triggerAnchorDownload(asset.dataUrl, asset.filename);
+        showTempFeedback('png');
+      } catch {
+        setModalMode('in-app-fallback');
+      }
+    } finally {
+      setSavingPng(false);
+    }
+  };
+
+  const handleDirectDownloadFromModal = async () => {
+    setSavingPng(true);
+    try {
+      const asset = await ensureCardAsset();
+      triggerAnchorDownload(asset.dataUrl, asset.filename);
       showTempFeedback('png');
     } finally {
       setSavingPng(false);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    setSharingPng(true);
+    try {
+      const asset = await ensureCardAsset();
+      const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+      if (asset.file && canUseNativeFileShare(nav, asset.file) && nav?.share) {
+        try {
+          await nav.share({
+            files: [asset.file],
+            title:
+              lang === 'ko'
+                ? `${report.profile.name} 사주 카드 · 멍사주`
+                : `${report.profile.name}'s Fortune Card · Paw & Fortune`,
+            text: report.oneLineTitle[lang],
+          });
+          showTempFeedback('shared');
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+          // Fall through to long-press image modal if native share fails
+        }
+      }
+      setModalMode('in-app-fallback');
+    } finally {
+      setSharingPng(false);
     }
   };
 
@@ -126,7 +209,7 @@ export function SajuReportView({
         }`;
 
   return (
-    <article className="mx-auto max-w-5xl px-4 pt-6 pb-24 sm:px-6 md:py-10 lg:px-8">
+    <article className="mx-auto max-w-5xl px-4 pt-6 pb-12 sm:px-6 md:py-10 lg:px-8">
       {/* Top Back Action */}
       <div className="mb-5 flex items-center justify-between">
         <button
@@ -198,7 +281,7 @@ export function SajuReportView({
         <div className="mt-7 flex flex-wrap items-center gap-2.5 border-t border-[#3A2F2A]/8 pt-6">
           <button
             type="button"
-            onClick={handleDownloadPng}
+            onClick={handleSavePng}
             disabled={savingPng}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#D97757] px-5 py-2.5 text-sm font-semibold text-[#FDFCFA] transition-colors hover:bg-[#C26040] disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
@@ -212,9 +295,29 @@ export function SajuReportView({
             </span>
           </button>
 
+          {supportsFileShare && (
+            <button
+              type="button"
+              onClick={handleNativeShare}
+              disabled={sharingPng}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D97757]/40 bg-[#F9EDE8] px-4 py-2.5 text-sm font-semibold text-[#9F3F20] transition-colors hover:border-[#D97757] hover:bg-[#F4E0D7] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            >
+              {feedback === 'shared' ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {feedback === 'shared'
+                  ? UI_COPY.sharedToast[lang]
+                  : UI_COPY.shareCardNative[lang]}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setPreviewOpen(true)}
+            onClick={() => setModalMode('preview')}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#F7F6F2] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#D97757]/50 hover:text-[#D97757] whitespace-nowrap cursor-pointer"
           >
             <Eye className="h-4 w-4" aria-hidden="true" />
@@ -492,33 +595,32 @@ export function SajuReportView({
         </dl>
       </section>
 
-      {/* Required Entertainment Disclaimer */}
-      <footer className="mt-8 text-center">
-        <p className="text-xs leading-relaxed text-[#70625A]">
-          {UI_COPY.disclaimer[lang]}
-        </p>
-      </footer>
-
-      {/* Card Preview Modal */}
-      {previewOpen && (
+      {/* Card Preview & Mobile In-App Fallback Modal */}
+      {modalMode !== 'closed' && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={UI_COPY.previewCard[lang]}
+          aria-label={
+            modalMode === 'in-app-fallback'
+              ? UI_COPY.inAppSaveTitle[lang]
+              : UI_COPY.previewCard[lang]
+          }
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#3A2F2A]/60 p-4 backdrop-blur-xs"
-          onClick={() => setPreviewOpen(false)}
+          onClick={() => setModalMode('closed')}
         >
           <div
-            className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#3A2F2A]/15 bg-[#F7F6F2] p-5"
+            className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#3A2F2A]/15 bg-[#F7F6F2] p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 pb-3">
               <h3 className="font-editorial text-lg font-semibold text-[#3A2F2A]">
-                {UI_COPY.previewCard[lang]}
+                {modalMode === 'in-app-fallback'
+                  ? UI_COPY.inAppSaveTitle[lang]
+                  : UI_COPY.previewCard[lang]}
               </h3>
               <button
                 type="button"
-                onClick={() => setPreviewOpen(false)}
+                onClick={() => setModalMode('closed')}
                 aria-label={lang === 'ko' ? '미리보기 닫기' : 'Close preview'}
                 className="flex h-10 w-10 items-center justify-center rounded-xl text-[#70625A] transition-colors hover:bg-[#EFECE4] hover:text-[#3A2F2A] cursor-pointer"
               >
@@ -526,23 +628,57 @@ export function SajuReportView({
               </button>
             </div>
 
-            <div className="flex flex-1 items-center justify-center overflow-auto py-2">
-              <canvas
-                ref={previewCanvasRef}
-                data-testid="fortune-card-canvas"
-                className="max-h-[64dvh] w-auto rounded-2xl border border-[#3A2F2A]/10 shadow-sm"
-              />
+            <p
+              data-testid="long-press-hint"
+              className="mb-3 rounded-xl bg-[#F9EDE8] px-3.5 py-2.5 text-center text-xs font-medium text-[#8C452C]"
+            >
+              {UI_COPY.longPressSaveHint[lang]}
+            </p>
+
+            <div className="flex flex-1 items-center justify-center overflow-auto py-1">
+              {cardAsset ? (
+                <img
+                  src={cardAsset.dataUrl}
+                  data-testid="fortune-card-image"
+                  alt={
+                    lang === 'ko'
+                      ? `${report.profile.name} 오행 사주 카드 이미지`
+                      : `${report.profile.name}'s Five Elements fortune card image`
+                  }
+                  className="max-h-[58dvh] w-auto rounded-2xl border border-[#3A2F2A]/10 shadow-sm"
+                />
+              ) : (
+                <div className="flex h-64 w-44 items-center justify-center rounded-2xl border border-[#3A2F2A]/10 bg-[#FDFCFA] text-xs text-[#70625A]">
+                  {lang === 'ko' ? '카드 생성 중...' : 'Generating card...'}
+                </div>
+              )}
             </div>
 
-            <div className="pt-4">
+            <div className="mt-4 flex flex-col gap-2">
+              {supportsFileShare && (
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  disabled={sharingPng || !cardAsset}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#D97757] px-5 py-3 text-sm font-semibold text-[#FDFCFA] transition-colors hover:bg-[#C26040] disabled:opacity-60 cursor-pointer"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.shareCardNative[lang]}</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={handleDownloadPng}
-                disabled={savingPng}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#D97757] px-5 py-3 text-sm font-semibold text-[#FDFCFA] transition-colors hover:bg-[#C26040] cursor-pointer"
+                onClick={handleDirectDownloadFromModal}
+                disabled={savingPng || !cardAsset}
+                className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer ${
+                  supportsFileShare
+                    ? 'border border-[#3A2F2A]/15 bg-[#FDFCFA] text-[#3A2F2A] hover:border-[#D97757]/50 hover:text-[#D97757]'
+                    : 'bg-[#D97757] text-[#FDFCFA] hover:bg-[#C26040]'
+                }`}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.saveCardPng[lang]}</span>
+                <span>{UI_COPY.downloadPngFile[lang]}</span>
               </button>
             </div>
           </div>

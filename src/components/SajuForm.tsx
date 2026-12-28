@@ -76,7 +76,7 @@ export function SajuForm({
   };
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 md:py-10 lg:px-8">
+    <section className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6 md:py-10 lg:px-8">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
         {/* Left Editorial Hero Column */}
         <div className="flex flex-col justify-between lg:col-span-5 lg:sticky lg:top-24">
@@ -367,8 +367,11 @@ export function SajuForm({
                         </button>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#70625A]">
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-[#70625A]">
                       {UI_COPY.photoHint[lang]}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#70625A]/80">
+                      {UI_COPY.photoCardHint[lang]}
                     </p>
                   </div>
                 </div>

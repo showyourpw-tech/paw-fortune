@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppFooter } from './components/AppFooter';
 import { DogMatchTab } from './components/DogMatchTab';
 import { RecentDogsTab } from './components/RecentDogsTab';
 import { SajuForm } from './components/SajuForm';
@@ -121,7 +122,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F6F2] text-[#3A2F2A]">
+    <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#3A2F2A]">
       <TopBar
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -133,7 +134,7 @@ export default function App() {
         recentCount={recentDogs.length}
       />
 
-      <main>
+      <main className="flex-1">
         {activeTab === 'saju' &&
           (report ? (
             <SajuReportView
@@ -168,6 +169,8 @@ export default function App() {
           />
         )}
       </main>
+
+      <AppFooter lang={lang} />
     </div>
   );
 }

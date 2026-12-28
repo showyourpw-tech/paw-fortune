@@ -556,8 +556,12 @@ export const UI_COPY = {
   photoChangeBtn: { ko: '사진 바꾸기', en: 'Change Photo' },
   photoRemoveBtn: { ko: '삭제', en: 'Remove' },
   photoHint: {
-    ko: '사주 카드 PNG 상단 원형 프레임에 합성되며 기기 브라우저 안에서만 처리돼요.',
-    en: 'Framed in a circle atop your PNG fortune card — processed 100% locally in your browser.',
+    ko: '사진은 서버에 전송·저장되지 않고 내 기기 안에서만 처리됩니다.',
+    en: 'Photos are processed locally on your device and never uploaded to any server.',
+  },
+  photoCardHint: {
+    ko: '업로드한 사진은 사주 카드 PNG 상단 원형 프레임에 합성돼요.',
+    en: 'Your photo is framed in a circle atop the generated PNG fortune card.',
   },
   optionalDivider: { ko: '선택 입력 (더 세심한 리포트)', en: 'Optional Details' },
   birthTimeLabel: { ko: '태어난 시간대', en: 'Time of Birth' },
@@ -586,14 +590,26 @@ export const UI_COPY = {
   tipTreat: { ko: '간식', en: 'Treat' },
   tipWalk: { ko: '산책', en: 'Walk' },
   saveCardPng: { ko: '사주 카드 PNG 저장', en: 'Save Fortune Card PNG' },
+  shareCardNative: { ko: '카드 공유하기', en: 'Share Card' },
   previewCard: { ko: '카드 미리보기', en: 'Preview Card' },
+  inAppSaveTitle: { ko: '사주 카드 이미지 저장', en: 'Save Fortune Card Image' },
+  longPressSaveHint: {
+    ko: '이미지를 길게 눌러 사진첩에 저장하세요',
+    en: 'Long-press the image to save it to your Photos',
+  },
+  downloadPngFile: { ko: 'PNG 파일 다운로드', en: 'Download PNG File' },
   copyLink: { ko: '결과 링크 복사', en: 'Copy Link' },
   copySummary: { ko: '텍스트 요약 복사', en: 'Copy Summary' },
   copiedToast: { ko: '복사되었어요', en: 'Copied!' },
   savedToast: { ko: 'PNG 카드가 저장되었어요', en: 'PNG card saved!' },
+  sharedToast: { ko: '공유를 완료했어요', en: 'Shared!' },
   disclaimer: {
-    ko: '본 결과는 재미로 보는 창작 콘텐츠이며 수의학적·전문적 조언이 아닙니다.',
-    en: 'This report is lighthearted creative entertainment and is not veterinary or professional advice.',
+    ko: '본 서비스는 재미와 참고용이며 수의학적 조언이 아닙니다.',
+    en: 'For entertainment and reference only. Not veterinary advice.',
+  },
+  hubLinkLabel: {
+    ko: 'ShowYourPW 메인 허브',
+    en: 'ShowYourPW Main Hub',
   },
 
   // Dog-dog match tab

@@ -447,9 +447,61 @@ export async function renderFortuneCardToCanvas(
     tipCursor += Math.max(54, lines.length * 32 + 22);
   });
 
-  // Symmetrical bottom botanical corner sprigs — completely watermark-free
+  // Symmetrical bottom botanical corner sprigs
   drawBotanicalSprig(ctx, 88, CARD_HEIGHT - 88, 1, -1);
   drawBotanicalSprig(ctx, CARD_WIDTH - 88, CARD_HEIGHT - 88, -1, -1);
+
+  // Subtle viral source credit in bottom margin matching editorial palette
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(112, 98, 90, 0.72)';
+  ctx.font = '500 22px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('paw.showyourpw.com', centerX, CARD_HEIGHT - 96);
+}
+
+export interface GeneratedCardAsset {
+  dataUrl: string;
+  blob: Blob | null;
+  file: File | null;
+  filename: string;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    if (typeof canvas.toBlob !== 'function') {
+      resolve(null);
+      return;
+    }
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
+export async function generateFortuneCardAsset(
+  report: SajuReport,
+  lang: Language,
+  photoDataUrl: string | null
+): Promise<GeneratedCardAsset> {
+  const canvas = document.createElement('canvas');
+  await renderFortuneCardToCanvas(canvas, report, lang, photoDataUrl);
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await canvasToBlob(canvas);
+  const safeName = report.profile.name.replace(/[^a-zA-Z0-9가-힣_-]/g, '') || 'pup';
+  const filename = `${safeName}_paw_fortune.png`;
+  const file =
+    blob && typeof File !== 'undefined'
+      ? new File([blob], filename, { type: 'image/png' })
+      : null;
+
+  return { dataUrl, blob, file, filename };
+}
+
+export function triggerAnchorDownload(dataUrl: string, filename: string): void {
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 export async function downloadFortuneCardPng(
@@ -457,15 +509,7 @@ export async function downloadFortuneCardPng(
   lang: Language,
   photoDataUrl: string | null
 ): Promise<string> {
-  const canvas = document.createElement('canvas');
-  await renderFortuneCardToCanvas(canvas, report, lang, photoDataUrl);
-  const dataUrl = canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  const safeName = report.profile.name.replace(/[^a-zA-Z0-9가-힣_-]/g, '') || 'pup';
-  link.download = `${safeName}_paw_fortune.png`;
-  link.href = dataUrl;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  return dataUrl;
+  const asset = await generateFortuneCardAsset(report, lang, photoDataUrl);
+  triggerAnchorDownload(asset.dataUrl, asset.filename);
+  return asset.dataUrl;
 }

@@ -268,8 +268,7 @@ export function DogMatchTab({ lang }: DogMatchTabProps) {
                 </ol>
               </div>
 
-              <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#3A2F2A]/8 pt-5">
-                <p className="text-xs text-[#70625A]">{UI_COPY.disclaimer[lang]}</p>
+              <div className="mt-6 flex items-center justify-end border-t border-[#3A2F2A]/8 pt-5">
                 <button
                   type="button"
                   onClick={handleCopyMatch}
