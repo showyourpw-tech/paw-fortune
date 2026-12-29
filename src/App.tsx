@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AppFooter } from './components/AppFooter';
 import { DogMatchTab } from './components/DogMatchTab';
 import { RecentDogsTab } from './components/RecentDogsTab';
@@ -122,55 +123,58 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#3A2F2A]">
-      <TopBar
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        lang={lang}
-        onToggleLang={handleToggleLang}
-        recentCount={recentDogs.length}
-      />
+    <>
+      <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#3A2F2A]">
+        <TopBar
+          activeTab={activeTab}
+          onTabChange={(tab) => {
+            setActiveTab(tab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          lang={lang}
+          onToggleLang={handleToggleLang}
+          recentCount={recentDogs.length}
+        />
 
-      <main className="flex-1">
-        {activeTab === 'saju' &&
-          (report ? (
-            <SajuReportView
-              report={report}
+        <main className="flex-1">
+          {activeTab === 'saju' &&
+            (report ? (
+              <SajuReportView
+                report={report}
+                lang={lang}
+                photoDataUrl={photoDataUrl}
+                onEdit={handleEditForm}
+              />
+            ) : (
+              <SajuForm
+                lang={lang}
+                initialProfile={profile}
+                photoDataUrl={photoDataUrl}
+                onPhotoChange={setPhotoDataUrl}
+                onSubmit={(submitted) => openReportForProfile(submitted, true)}
+                onTrySample={() => openReportForProfile(SAMPLE_PROFILE, false)}
+              />
+            ))}
+
+          {activeTab === 'match' && <DogMatchTab lang={lang} />}
+
+          {activeTab === 'recent' && (
+            <RecentDogsTab
               lang={lang}
-              photoDataUrl={photoDataUrl}
-              onEdit={handleEditForm}
+              records={recentDogs}
+              onSelect={handleSelectRecent}
+              onRemove={handleRemoveRecent}
+              onGoToForm={() => {
+                setReport(null);
+                setActiveTab('saju');
+              }}
             />
-          ) : (
-            <SajuForm
-              lang={lang}
-              initialProfile={profile}
-              photoDataUrl={photoDataUrl}
-              onPhotoChange={setPhotoDataUrl}
-              onSubmit={(submitted) => openReportForProfile(submitted, true)}
-              onTrySample={() => openReportForProfile(SAMPLE_PROFILE, false)}
-            />
-          ))}
+          )}
+        </main>
 
-        {activeTab === 'match' && <DogMatchTab lang={lang} />}
-
-        {activeTab === 'recent' && (
-          <RecentDogsTab
-            lang={lang}
-            records={recentDogs}
-            onSelect={handleSelectRecent}
-            onRemove={handleRemoveRecent}
-            onGoToForm={() => {
-              setReport(null);
-              setActiveTab('saju');
-            }}
-          />
-        )}
-      </main>
-
-      <AppFooter lang={lang} />
-    </div>
+        <AppFooter lang={lang} />
+      </div>
+      <Analytics />
+    </>
   );
 }
