@@ -5,6 +5,8 @@ import {
   Download,
   Eye,
   Link2,
+  RotateCcw,
+  Send,
   Share2,
   X,
 } from 'lucide-react';
@@ -19,6 +21,8 @@ import {
 import {
   encodeProfileToQuery,
   formatReportTextSummary,
+  formatResultLinkShareText,
+  formatSiteRecommendShareText,
 } from '../utils/sajuEngine';
 import {
   canSupportWebShareFiles,
@@ -31,6 +35,7 @@ interface SajuReportViewProps {
   lang: Language;
   photoDataUrl: string | null;
   onEdit: () => void;
+  onResetAll: () => void;
 }
 
 export function SajuReportView({
@@ -38,8 +43,11 @@ export function SajuReportView({
   lang,
   photoDataUrl,
   onEdit,
+  onResetAll,
 }: SajuReportViewProps) {
-  const [feedback, setFeedback] = useState<'link' | 'summary' | 'png' | 'shared' | null>(null);
+  const [feedback, setFeedback] = useState<
+    'link' | 'summary' | 'recommend' | 'png' | 'shared' | null
+  >(null);
   const [modalMode, setModalMode] = useState<'closed' | 'preview' | 'in-app-fallback'>('closed');
   const [cardAsset, setCardAsset] = useState<GeneratedCardAsset | null>(null);
   const [savingPng, setSavingPng] = useState(false);
@@ -74,7 +82,7 @@ export function SajuReportView({
     };
   }, [modalMode, cardAsset, report, lang, photoDataUrl]);
 
-  const showTempFeedback = (type: 'link' | 'summary' | 'png' | 'shared') => {
+  const showTempFeedback = (type: 'link' | 'summary' | 'recommend' | 'png' | 'shared') => {
     setFeedback(type);
     window.setTimeout(() => {
       setFeedback((curr) => (curr === type ? null : curr));
@@ -149,24 +157,7 @@ export function SajuReportView({
     }
   };
 
-  const handleCopyLink = async () => {
-    const query = encodeProfileToQuery(report.profile, lang);
-    const shareUrl = `${window.location.origin}${window.location.pathname}?${query}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      const temp = document.createElement('textarea');
-      temp.value = shareUrl;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-    }
-    showTempFeedback('link');
-  };
-
-  const handleCopySummary = async () => {
-    const text = formatReportTextSummary(report, lang);
+  const copyTextToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -177,7 +168,26 @@ export function SajuReportView({
       document.execCommand('copy');
       document.body.removeChild(temp);
     }
+  };
+
+  const handleCopyResultLink = async () => {
+    const query = encodeProfileToQuery(report.profile, lang);
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${query}`;
+    const shareText = formatResultLinkShareText(report, shareUrl, lang);
+    await copyTextToClipboard(shareText);
+    showTempFeedback('link');
+  };
+
+  const handleCopySummary = async () => {
+    const text = formatReportTextSummary(report, lang);
+    await copyTextToClipboard(text);
     showTempFeedback('summary');
+  };
+
+  const handleRecommendSite = async () => {
+    const text = formatSiteRecommendShareText(lang);
+    await copyTextToClipboard(text);
+    showTempFeedback('recommend');
   };
 
   const genderText =
@@ -210,8 +220,8 @@ export function SajuReportView({
 
   return (
     <article className="mx-auto max-w-5xl px-4 pt-6 pb-12 sm:px-6 md:py-10 lg:px-8">
-      {/* Top Back Action */}
-      <div className="mb-5 flex items-center justify-between">
+      {/* Top Back & Reset Action Bar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onEdit}
@@ -221,9 +231,19 @@ export function SajuReportView({
           <span>{UI_COPY.reportBackToEdit[lang]}</span>
         </button>
 
-        <span className="text-xs text-[#70625A] tabular-nums">
-          {report.todayFortune.dateKey}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-xs text-[#70625A] tabular-nums sm:inline">
+            {report.todayFortune.dateKey}
+          </span>
+          <button
+            type="button"
+            onClick={onResetAll}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#3A2F2A]/12 bg-[#FDFCFA] px-3.5 py-2 text-xs font-medium text-[#70625A] transition-colors hover:border-[#D97757]/50 hover:text-[#3A2F2A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97757]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{UI_COPY.resetAllBtn[lang]}</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Editorial Header Card */}
@@ -277,84 +297,121 @@ export function SajuReportView({
           </div>
         </div>
 
-        {/* Share & Save Action Strip */}
-        <div className="mt-7 flex flex-wrap items-center gap-2.5 border-t border-[#3A2F2A]/8 pt-6">
-          <button
-            type="button"
-            onClick={handleSavePng}
-            disabled={savingPng}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#D97757] px-5 py-2.5 text-sm font-semibold text-[#FDFCFA] transition-colors hover:bg-[#C26040] disabled:opacity-60 whitespace-nowrap cursor-pointer"
-          >
-            {feedback === 'png' ? (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {feedback === 'png' ? UI_COPY.savedToast[lang] : UI_COPY.saveCardPng[lang]}
-            </span>
-          </button>
+        {/* Separated Share Zones: 1) My Result Card & Link  2) Recommend Clean Blank Site */}
+        <div className="mt-7 space-y-5 border-t border-[#3A2F2A]/8 pt-6">
+          {/* Zone 1: My Result Card & Result Link Share */}
+          <div>
+            <p className="text-xs font-semibold text-[#70625A]">
+              {UI_COPY.shareMyResultLabel[lang]}
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSavePng}
+                disabled={savingPng}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#D97757] px-5 py-2.5 text-sm font-semibold text-[#FDFCFA] transition-colors hover:bg-[#C26040] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              >
+                {feedback === 'png' ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {feedback === 'png' ? UI_COPY.savedToast[lang] : UI_COPY.saveCardPng[lang]}
+                </span>
+              </button>
 
-          {supportsFileShare && (
+              {supportsFileShare && (
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  disabled={sharingPng}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D97757]/40 bg-[#F9EDE8] px-4 py-2.5 text-sm font-semibold text-[#9F3F20] transition-colors hover:border-[#D97757] hover:bg-[#F4E0D7] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                >
+                  {feedback === 'shared' ? (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {feedback === 'shared'
+                      ? UI_COPY.sharedToast[lang]
+                      : UI_COPY.shareCardNative[lang]}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setModalMode('preview')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#F7F6F2] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#D97757]/50 hover:text-[#D97757] whitespace-nowrap cursor-pointer"
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.previewCard[lang]}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyResultLink}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#FDFCFA] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#3A2F2A]/35 whitespace-nowrap cursor-pointer"
+              >
+                {feedback === 'link' ? (
+                  <Check className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
+                ) : (
+                  <Link2 className="h-4 w-4 text-[#70625A]" aria-hidden="true" />
+                )}
+                <span>
+                  {feedback === 'link' ? UI_COPY.copiedToast[lang] : UI_COPY.copyLink[lang]}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#FDFCFA] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#3A2F2A]/35 whitespace-nowrap cursor-pointer"
+              >
+                {feedback === 'summary' ? (
+                  <Check className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4 text-[#70625A]" aria-hidden="true" />
+                )}
+                <span>
+                  {feedback === 'summary'
+                    ? UI_COPY.copiedToast[lang]
+                    : UI_COPY.copySummary[lang]}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Zone 2: Recommend Clean Blank Site (https://paw.showyourpw.com) */}
+          <div className="flex flex-col gap-3 border-t border-[#3A2F2A]/8 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold text-[#6D8468]">
+                {UI_COPY.recommendSiteLabel[lang]}
+              </p>
+              <p className="mt-0.5 text-xs text-[#70625A]">
+                {UI_COPY.recommendSiteHint[lang]}
+              </p>
+            </div>
+
             <button
               type="button"
-              onClick={handleNativeShare}
-              disabled={sharingPng}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#D97757]/40 bg-[#F9EDE8] px-4 py-2.5 text-sm font-semibold text-[#9F3F20] transition-colors hover:border-[#D97757] hover:bg-[#F4E0D7] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              onClick={handleRecommendSite}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#6D8468]/35 bg-[#EEF2EC]/70 px-4 py-2 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#6D8468] hover:bg-[#EEF2EC] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {feedback === 'shared' ? (
-                <Check className="h-4 w-4" aria-hidden="true" />
+              {feedback === 'recommend' ? (
+                <Check className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
               ) : (
-                <Share2 className="h-4 w-4" aria-hidden="true" />
+                <Send className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
               )}
               <span>
-                {feedback === 'shared'
-                  ? UI_COPY.sharedToast[lang]
-                  : UI_COPY.shareCardNative[lang]}
+                {feedback === 'recommend'
+                  ? UI_COPY.recommendedToast[lang]
+                  : UI_COPY.recommendSiteBtn[lang]}
               </span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setModalMode('preview')}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#F7F6F2] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#D97757]/50 hover:text-[#D97757] whitespace-nowrap cursor-pointer"
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-            <span>{UI_COPY.previewCard[lang]}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#FDFCFA] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#3A2F2A]/35 whitespace-nowrap cursor-pointer"
-          >
-            {feedback === 'link' ? (
-              <Check className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
-            ) : (
-              <Link2 className="h-4 w-4 text-[#70625A]" aria-hidden="true" />
-            )}
-            <span>
-              {feedback === 'link' ? UI_COPY.copiedToast[lang] : UI_COPY.copyLink[lang]}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#3A2F2A]/15 bg-[#FDFCFA] px-4 py-2.5 text-sm font-medium text-[#3A2F2A] transition-colors hover:border-[#3A2F2A]/35 whitespace-nowrap cursor-pointer"
-          >
-            {feedback === 'summary' ? (
-              <Check className="h-4 w-4 text-[#6D8468]" aria-hidden="true" />
-            ) : (
-              <Copy className="h-4 w-4 text-[#70625A]" aria-hidden="true" />
-            )}
-            <span>
-              {feedback === 'summary'
-                ? UI_COPY.copiedToast[lang]
-                : UI_COPY.copySummary[lang]}
-            </span>
-          </button>
+          </div>
         </div>
       </section>
 

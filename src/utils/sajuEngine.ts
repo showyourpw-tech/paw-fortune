@@ -544,6 +544,46 @@ export function decodeProfileFromQuery(
   };
 }
 
+export const CANONICAL_SITE_URL = 'https://paw.showyourpw.com';
+
+export function formatResultLinkShareText(
+  report: SajuReport,
+  resultUrl: string,
+  lang: Language
+): string {
+  if (lang === 'ko') {
+    return [
+      `[멍사주 : Paw & Fortune] ${report.profile.name}의 오행 사주 결과를 공유해요!`,
+      `“${report.oneLineTitle.ko}”`,
+      '생년월일로 보는 강아지 사주·오행 성격·오늘의 산책운·집사 궁합 (무료·가입 없음)',
+      resultUrl,
+    ].join('\n');
+  }
+
+  return [
+    `[Paw & Fortune] Check out ${report.profile.name}’s Five Elements dog fortune!`,
+    `“${report.oneLineTitle.en}”`,
+    'Dog Saju, elemental personality, today’s walk luck & guardian match by birthday (free, no sign-up)',
+    resultUrl,
+  ].join('\n');
+}
+
+export function formatSiteRecommendShareText(lang: Language): string {
+  if (lang === 'ko') {
+    return [
+      '[멍사주 : Paw & Fortune] 우리 강아지도 사주 봐줄까요?',
+      '생년월일로 보는 강아지 사주·오행 성격·오늘의 산책운·집사 궁합 (무료·가입 없음) — 3초 만에 확인해 보세요!',
+      CANONICAL_SITE_URL,
+    ].join('\n');
+  }
+
+  return [
+    '[Paw & Fortune] Curious about your dog’s Five Elements fortune?',
+    'Check dog Saju, elemental personality, today’s walk luck & guardian match by birthday — free, no sign-up!',
+    CANONICAL_SITE_URL,
+  ].join('\n');
+}
+
 export function formatReportTextSummary(report: SajuReport, lang: Language): string {
   const elMeta = ELEMENT_META[report.dominantElement];
   const barSummary = report.elements
@@ -567,6 +607,8 @@ export function formatReportTextSummary(report: SajuReport, lang: Language): str
       lines.push(`견주 찰떡 궁합: ${report.ownerMatch.score}점 — ${report.ownerMatch.oneLiner.ko}`);
     }
     lines.push(`맞춤 팁 · 놀이: ${report.tips.play.ko}`);
+    lines.push('생년월일로 보는 강아지 사주·오행 성격·오늘의 산책운·집사 궁합 (무료·가입 없음)');
+    lines.push(CANONICAL_SITE_URL);
     return lines.join('\n');
   }
 
@@ -582,5 +624,7 @@ export function formatReportTextSummary(report: SajuReport, lang: Language): str
     lines.push(`Guardian Match: ${report.ownerMatch.score}/100 — ${report.ownerMatch.oneLiner.en}`);
   }
   lines.push(`Play Tip: ${report.tips.play.en}`);
+  lines.push('Dog Saju, elemental personality, today’s walk luck & guardian match by birthday (free, no sign-up)');
+  lines.push(CANONICAL_SITE_URL);
   return lines.join('\n');
 }

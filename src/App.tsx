@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Analytics } from '@vercel/analytics/react';
 import { AppFooter } from './components/AppFooter';
 import { DogMatchTab } from './components/DogMatchTab';
 import { RecentDogsTab } from './components/RecentDogsTab';
@@ -19,6 +18,7 @@ import {
 } from './utils/sajuEngine';
 import {
   buildRecentRecord,
+  clearRecentDogs,
   loadRecentDogs,
   removeRecentDogFromList,
   saveRecentDogs,
@@ -58,8 +58,11 @@ export default function App() {
   const [report, setReport] = useState<SajuReport | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [recentDogs, setRecentDogs] = useState<RecentDogRecord[]>(() => loadRecentDogs());
+  const [formResetKey, setFormResetKey] = useState(0);
+  const [resetNotice, setResetNotice] = useState(false);
 
-  // Hydrate shared link query params on initial mount
+  // Only hydrate when an explicit shared result URL query is present.
+  // Never auto-restore previous localStorage readings onto the initial empty form.
   useEffect(() => {
     const decoded = decodeProfileFromQuery(window.location.search);
     if (decoded) {
@@ -106,6 +109,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleResetAll = () => {
+    clearRecentDogs();
+    setRecentDogs([]);
+    setReport(null);
+    setProfile(EMPTY_PROFILE);
+    setPhotoDataUrl(null);
+    setFormResetKey((prev) => prev + 1);
+    setActiveTab('saju');
+    window.history.replaceState(null, '', window.location.pathname);
+    setResetNotice(true);
+    window.setTimeout(() => setResetNotice(false), 2400);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSelectRecent = (record: RecentDogRecord) => {
     openReportForProfile(record.profile, false);
   };
@@ -123,58 +140,59 @@ export default function App() {
   };
 
   return (
-    <>
-      <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#3A2F2A]">
-        <TopBar
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            setActiveTab(tab);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          lang={lang}
-          onToggleLang={handleToggleLang}
-          recentCount={recentDogs.length}
-        />
+    <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#3A2F2A]">
+      <TopBar
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        recentCount={recentDogs.length}
+      />
 
-        <main className="flex-1">
-          {activeTab === 'saju' &&
-            (report ? (
-              <SajuReportView
-                report={report}
-                lang={lang}
-                photoDataUrl={photoDataUrl}
-                onEdit={handleEditForm}
-              />
-            ) : (
-              <SajuForm
-                lang={lang}
-                initialProfile={profile}
-                photoDataUrl={photoDataUrl}
-                onPhotoChange={setPhotoDataUrl}
-                onSubmit={(submitted) => openReportForProfile(submitted, true)}
-                onTrySample={() => openReportForProfile(SAMPLE_PROFILE, false)}
-              />
-            ))}
-
-          {activeTab === 'match' && <DogMatchTab lang={lang} />}
-
-          {activeTab === 'recent' && (
-            <RecentDogsTab
+      <main className="flex-1">
+        {activeTab === 'saju' &&
+          (report ? (
+            <SajuReportView
+              report={report}
               lang={lang}
-              records={recentDogs}
-              onSelect={handleSelectRecent}
-              onRemove={handleRemoveRecent}
-              onGoToForm={() => {
-                setReport(null);
-                setActiveTab('saju');
-              }}
+              photoDataUrl={photoDataUrl}
+              onEdit={handleEditForm}
+              onResetAll={handleResetAll}
             />
-          )}
-        </main>
+          ) : (
+            <SajuForm
+              key={formResetKey}
+              lang={lang}
+              initialProfile={profile}
+              photoDataUrl={photoDataUrl}
+              onPhotoChange={setPhotoDataUrl}
+              onSubmit={(submitted) => openReportForProfile(submitted, true)}
+              onTrySample={() => openReportForProfile(SAMPLE_PROFILE, false)}
+              onResetAll={handleResetAll}
+              resetNotice={resetNotice}
+            />
+          ))}
 
-        <AppFooter lang={lang} />
-      </div>
-      <Analytics />
-    </>
+        {activeTab === 'match' && <DogMatchTab lang={lang} />}
+
+        {activeTab === 'recent' && (
+          <RecentDogsTab
+            lang={lang}
+            records={recentDogs}
+            onSelect={handleSelectRecent}
+            onRemove={handleRemoveRecent}
+            onGoToForm={() => {
+              setReport(null);
+              setActiveTab('saju');
+            }}
+          />
+        )}
+      </main>
+
+      <AppFooter lang={lang} />
+    </div>
   );
 }

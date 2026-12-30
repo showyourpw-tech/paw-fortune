@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CANONICAL_SITE_URL,
   calculateDogMatch,
   calculatePillars,
   decodeProfileFromQuery,
   encodeProfileToQuery,
   formatReportTextSummary,
+  formatResultLinkShareText,
+  formatSiteRecommendShareText,
   generateSajuReport,
 } from './sajuEngine';
 import { buildRecentRecord, removeRecentDogFromList, upsertRecentDogList } from './storage';
@@ -107,6 +110,29 @@ test('formatReportTextSummary renders both Korean and English cleanly', () => {
   assert.ok(koText.includes('견주 찰떡 궁합'));
   assert.ok(enText.includes('Paw & Fortune'));
   assert.ok(enText.includes('Guardian Match'));
+});
+
+test('formatResultLinkShareText and formatSiteRecommendShareText include service descriptions and correct links', () => {
+  const report = generateSajuReport(sampleProfile, '2026-12-26');
+  const resultUrl = `${CANONICAL_SITE_URL}/?n=bori&d=2022-05-14`;
+
+  const koResultShare = formatResultLinkShareText(report, resultUrl, 'ko');
+  const enResultShare = formatResultLinkShareText(report, resultUrl, 'en');
+  assert.ok(koResultShare.includes('보리'));
+  assert.ok(koResultShare.includes('무료·가입 없음'));
+  assert.ok(koResultShare.includes(resultUrl));
+  assert.ok(enResultShare.includes('free, no sign-up'));
+  assert.ok(enResultShare.includes(resultUrl));
+
+  const koSiteRec = formatSiteRecommendShareText('ko');
+  const enSiteRec = formatSiteRecommendShareText('en');
+  assert.ok(koSiteRec.includes('생년월일로 보는 강아지 사주'));
+  assert.ok(koSiteRec.includes('무료·가입 없음'));
+  assert.ok(koSiteRec.includes(CANONICAL_SITE_URL));
+  assert.ok(!koSiteRec.includes('?n='));
+  assert.ok(enSiteRec.includes('free, no sign-up'));
+  assert.ok(enSiteRec.includes(CANONICAL_SITE_URL));
+  assert.ok(!enSiteRec.includes('?n='));
 });
 
 test('Recent dogs storage list deduplicates and caps at 5 items', () => {

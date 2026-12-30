@@ -1,4 +1,4 @@
-import { Camera, Check, Trash2 } from 'lucide-react';
+import { Camera, Check, RotateCcw, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   BIRTH_TIME_OPTIONS,
@@ -22,6 +22,8 @@ interface SajuFormProps {
   onPhotoChange: (dataUrl: string | null) => void;
   onSubmit: (profile: DogProfileInput) => void;
   onTrySample: () => void;
+  onResetAll: () => void;
+  resetNotice?: boolean;
 }
 
 export function SajuForm({
@@ -31,6 +33,8 @@ export function SajuForm({
   onPhotoChange,
   onSubmit,
   onTrySample,
+  onResetAll,
+  resetNotice = false,
 }: SajuFormProps) {
   const [form, setForm] = useState<DogProfileInput>(initialProfile);
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -131,13 +135,30 @@ export function SajuForm({
             noValidate
             className="rounded-3xl border border-[#3A2F2A]/10 bg-[#FDFCFA] p-5 sm:p-7"
           >
-            <div className="flex items-baseline justify-between gap-4 border-b border-[#3A2F2A]/8 pb-4">
-              <h2 className="font-editorial text-2xl font-semibold text-[#3A2F2A]">
-                {UI_COPY.formTitle[lang]}
-              </h2>
-              <span className="text-xs text-[#70625A] whitespace-nowrap shrink-0">
-                {lang === 'ko' ? '* 필수 입력' : '* Required'}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3A2F2A]/8 pb-4">
+              <div>
+                <h2 className="font-editorial text-2xl font-semibold text-[#3A2F2A]">
+                  {UI_COPY.formTitle[lang]}
+                </h2>
+                <span className="text-xs text-[#70625A]">
+                  {lang === 'ko' ? '* 필수 입력' : '* Required'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onResetAll}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#3A2F2A]/12 bg-[#F7F6F2] px-3.5 py-2 text-xs font-medium text-[#70625A] transition-colors hover:border-[#D97757]/50 hover:text-[#3A2F2A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97757]"
+              >
+                {resetNotice ? (
+                  <Check className="h-3.5 w-3.5 text-[#6D8468]" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {resetNotice ? UI_COPY.resetDoneToast[lang] : UI_COPY.resetAllBtn[lang]}
+                </span>
+              </button>
             </div>
 
             <div className="mt-5 space-y-5">
@@ -476,6 +497,12 @@ export function SajuForm({
                 >
                   {UI_COPY.submitSaju[lang]}
                 </button>
+                <p
+                  data-testid="form-privacy-line"
+                  className="mt-3 text-center text-xs leading-relaxed text-[#70625A]"
+                >
+                  {UI_COPY.formPrivacyLine[lang]}
+                </p>
               </div>
             </div>
           </form>

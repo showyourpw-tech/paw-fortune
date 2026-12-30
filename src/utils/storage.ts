@@ -55,3 +55,14 @@ export function saveRecentDogs(records: RecentDogRecord[]): void {
     // Ignore storage quota issues cleanly
   }
 }
+
+export function clearRecentDogs(): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(RECENT_DOGS_STORAGE_KEY);
+  } catch {
+    // Ignore storage access issues cleanly
+  }
+}
